@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import axios from "../utils/axiosInstance";
 import { jwtDecode } from "jwt-decode";
 import { toast } from "react-toastify";
+import MisPromos from "./MisPromos";
 
 function RegistrarVenta() {
   const [sucursales, setSucursales] = useState([]);
@@ -406,6 +407,10 @@ function RegistrarVenta() {
           {sucursalNombre ? sucursalNombre : "Seleccioná una sucursal para comenzar"}
         </p>
       </div>
+
+      {rol === "sucursal" && sucursalId && (
+        <MisPromos onVendida={() => cargarGustosDisponibles(sucursalId)} />
+      )}
 
       <form onSubmit={registrarVenta}>
 
