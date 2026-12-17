@@ -4,11 +4,13 @@ import ResumenDeudaSucursal from "../components/ResumenDeudaSucursal";
 import SubirComprobante from "../components/SubirComprobante";
 import MisVentasHoy from "../components/MisVentasHoy";
 import MiListaPrecios from "../components/MiListaPrecios";
+import MisPromos from "../components/MisPromos";
 import { jwtDecode } from "jwt-decode";
 
 function VendedorDashboard() {
   const navigate = useNavigate();
   const [mostrarComprobante, setMostrarComprobante] = useState(false);
+  const [refrescar, setRefrescar] = useState(0);
 
   const token = localStorage.getItem("token");
   const decoded = token ? jwtDecode(token) : null;
@@ -71,7 +73,8 @@ function VendedorDashboard() {
         </div>
       )}
 
-      <MisVentasHoy />
+      <MisPromos onVendida={() => setRefrescar((n) => n + 1)} />
+      <MisVentasHoy key={refrescar} />
       <MiListaPrecios />
 
       {/* Resumen de deuda */}
