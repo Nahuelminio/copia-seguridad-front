@@ -3,13 +3,14 @@ import axios from "../utils/axiosInstance";
 import { toast } from "react-toastify";
 
 const fmt = (n) => "$" + Math.round(Number(n || 0)).toLocaleString("es-AR");
-const VACIA = { nombre: "", cantidad: "2", precio_total: "", ganancia: "", vence: "", modelos: [] };
+const VACIA = { nombre: "", cantidad: "2", precio_total: "", ganancia: "", vence: "", modelos: [], sucursales: [] };
 
 // Promos que el admin prende y apaga. El vendedor cobra el precio de la promo
 // y rinde ese precio menos su ganancia.
 export default function PromosVendedor() {
   const [promos, setPromos] = useState(null);
   const [modelos, setModelos] = useState([]);
+  const [sucursales, setSucursales] = useState([]);
   const [form, setForm] = useState(VACIA);
   const [editId, setEditId] = useState(null);
   const [abierto, setAbierto] = useState(false);
@@ -23,18 +24,21 @@ export default function PromosVendedor() {
     cargar();
     // Los modelos de Central, con su costo de vendedor para comparar
     axios.get("/vendedores/precios").then((r) => setModelos(r.data)).catch(() => {});
+    axios.get("/sucursales").then((r) => setSucursales(r.data || [])).catch(() => {});
   }, []);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const toggleModelo = (id) =>
     set("modelos", form.modelos.includes(id) ? form.modelos.filter((m) => m !== id) : [...form.modelos, id]);
+  const toggleSucursal = (id) =>
+    set("sucursales", form.sucursales.includes(id) ? form.sucursales.filter((x) => x !== id) : [...form.sucursales, id]);
 
   const nueva = () => { setForm(VACIA); setEditId(null); setAbierto(true); };
   const editar = (p) => {
     setForm({
       nombre: p.nombre, cantidad: String(p.cantidad), precio_total: String(Math.round(p.precio_total)),
       ganancia: String(Math.round(p.ganancia)), vence: p.vence ? String(p.vence).slice(0, 10) : "",
-      modelos: p.modelos.map((m) => m.id),
+      modelos: p.modelos.map((m) => m.id), sucursales: (p.sucursales || []).map((x) => x.id),
     });
     setEditId(p.id); setAbierto(true);
   };
@@ -126,6 +130,22 @@ export default function PromosVendedor() {
             })}
           </div>
 
+          <label className="small text-white-50 mt-2 d-block">
+            Sucursales {form.sucursales.length === 0 && <span style={{ color: "#22c55e" }}>(sin elegir = todas)</span>}
+          </label>
+          <div className="d-flex flex-wrap gap-1">
+            {sucursales.map((x) => {
+              const on = form.sucursales.includes(x.id);
+              return (
+                <button type="button" key={x.id} onClick={() => toggleSucursal(x.id)} className="btn btn-sm"
+                  style={{ background: on ? "#1e3a8a" : "#1e293b", color: on ? "#fff" : "#94a3b8",
+                    border: `1px solid ${on ? "#3b82f6" : "#334155"}`, fontSize: "0.78rem" }}>
+                  {x.nombre}
+                </button>
+              );
+            })}
+          </div>
+
           {cant > 0 && Number(form.precio_total) > 0 && (
             <div className="mt-3 small" style={{ color: "#cbd5e1" }}>
               Cobra <b>{fmt(form.precio_total)}</b> · gana <b style={{ color: "#22c55e" }}>{fmt(form.ganancia)}</b> ·
@@ -149,7 +169,7 @@ export default function PromosVendedor() {
         <div style={{ overflowX: "auto" }}>
           <table className="table table-dark mb-0" style={{ fontSize: "0.86rem", minWidth: 720 }}>
             <thead>
-              <tr><th>Promo</th><th>Modelos</th><th>Cobra</th><th>Gana</th><th>Rinde</th><th>Vendidas</th><th>Estado</th><th></th></tr>
+              <tr><th>Promo</th><th>Modelos</th><th>Sucursales</th><th>Cobra</th><th>Gana</th><th>Rinde</th><th>Vendidas</th><th>Estado</th><th></th></tr>
             </thead>
             <tbody>
               {promos.map((p) => {
@@ -159,6 +179,7 @@ export default function PromosVendedor() {
                     <td>{p.nombre}<div className="text-white-50" style={{ fontSize: "0.75rem" }}>
                       {p.cantidad} pods{p.vence ? ` · vence ${String(p.vence).slice(0, 10).split("-").reverse().join("/")}` : ""}</div></td>
                     <td style={{ fontSize: "0.78rem", color: "#94a3b8" }}>{p.modelos.map((m) => m.nombre.split(" - ")[0]).join(", ")}</td>
+                    <td style={{ fontSize: "0.78rem", color: "#94a3b8" }}>{p.sucursales?.length ? p.sucursales.map((x) => x.nombre).join(", ") : "Todas"}</td>
                     <td>{fmt(p.precio_total)}</td>
                     <td style={{ color: "#22c55e" }}>{fmt(p.ganancia)}</td>
                     <td>{fmt(p.rinde)}</td>
