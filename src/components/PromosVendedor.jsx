@@ -131,7 +131,7 @@ export default function PromosVendedor() {
           </div>
 
           <label className="small text-white-50 mt-2 d-block">
-            Sucursales {form.sucursales.length === 0 && <span style={{ color: "#22c55e" }}>(sin elegir = todas)</span>}
+            Sucursales {form.sucursales.length === 0 && <span style={{ color: "#22c55e" }}>(sin elegir = solo vendedores)</span>}
           </label>
           <div className="d-flex flex-wrap gap-1">
             {sucursales.map((x) => {
@@ -179,7 +179,7 @@ export default function PromosVendedor() {
                     <td>{p.nombre}<div className="text-white-50" style={{ fontSize: "0.75rem" }}>
                       {p.cantidad} pods{p.vence ? ` · vence ${String(p.vence).slice(0, 10).split("-").reverse().join("/")}` : ""}</div></td>
                     <td style={{ fontSize: "0.78rem", color: "#94a3b8" }}>{p.modelos.map((m) => m.nombre.split(" - ")[0]).join(", ")}</td>
-                    <td style={{ fontSize: "0.78rem", color: "#94a3b8" }}>{p.sucursales?.length ? p.sucursales.map((x) => x.nombre).join(", ") : "Todas"}</td>
+                    <td style={{ fontSize: "0.78rem", color: "#94a3b8" }}>{p.sucursales?.length ? p.sucursales.map((x) => x.nombre).join(", ") : "Solo vendedores"}</td>
                     <td>{fmt(p.precio_total)}</td>
                     <td style={{ color: "#22c55e" }}>{fmt(p.ganancia)}</td>
                     <td>{fmt(p.rinde)}</td>
