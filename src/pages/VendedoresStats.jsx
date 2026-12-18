@@ -2,7 +2,6 @@ import React, { useEffect, useState, useCallback } from "react";
 import axios from "../utils/axiosInstance";
 import { toast } from "react-toastify";
 import PreciosVendedor from "../components/PreciosVendedor";
-import PromosVendedor from "../components/PromosVendedor";
 
 // ─── Estilos compartidos ──────────────────────────────────────────────────────
 
@@ -1010,7 +1009,6 @@ export default function VendedoresStats() {
     { key: "rendicion", label: "Rendición", activeColor: "#f59e0b" },
     { key: "detalle", label: "Detalle", activeColor: "#8b5cf6" },
     { key: "precios", label: "Precios", activeColor: "#16a34a" },
-    { key: "promos", label: "Promos", activeColor: "#7c3aed" },
   ];
 
   return (
@@ -1053,7 +1051,6 @@ export default function VendedoresStats() {
 
       {/* Tab: precios fijos por modelo */}
       {tab === "precios" && <PreciosVendedor />}
-      {tab === "promos" && <PromosVendedor />}
 
       {/* Tab: rendición — qué vendió contra qué rindió, día por día */}
       {tab === "rendicion" && <PanelRendicion />}

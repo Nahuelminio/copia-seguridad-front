@@ -181,6 +181,19 @@ function Navbar() {
                   />
                 )}
 
+                {/* ── Promos (solo admin) ── */}
+                {rol === "admin" && (
+                  <li className="nav-item">
+                    <Link
+                      className={`nav-link ${location.pathname === "/promos" ? "active" : ""}`}
+                      to="/promos"
+                      onClick={cerrarMenu}
+                    >
+                      Promos
+                    </Link>
+                  </li>
+                )}
+
                 {/* ── Dashboard (solo admin) ── */}
                 {rol === "admin" && (
                   <li className="nav-item">

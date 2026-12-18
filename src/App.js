@@ -41,6 +41,7 @@ import GestionSucursales from "./pages/GestionSucursales";
 import OrdenesReposicion from "./pages/OrdenesReposicion";
 import VendedorDashboard from "./pages/VendedorDashboard";
 import VendedoresStats from "./pages/VendedoresStats";
+import PromosPage from "./pages/PromosPage";
 import CostosCentral from "./pages/CostosCentral";
 import PedidosCentral from "./pages/PedidosCentral";
 import ShishaPage from "./pages/ShishaPage";
@@ -300,6 +301,14 @@ function App() {
             element={
               <PrivateRoute>
                 <GestionSucursales />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/promos"
+            element={
+              <PrivateRoute>
+                <PromosPage />
               </PrivateRoute>
             }
           />
