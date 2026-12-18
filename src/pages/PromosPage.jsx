@@ -17,6 +17,57 @@ const PERIODOS = [
 
 const card = { background: "#111827", border: "1px solid #1e293b", borderRadius: 12, padding: 16 };
 
+function Ventas() {
+  const [ventas, setVentas] = useState(null);
+  const [anulando, setAnulando] = useState(null);
+  const cargar = () => axios.get("/promos-vendedor/ventas").then((r) => setVentas(r.data))
+    .catch(() => { toast.error("No se pudieron cargar las ventas"); setVentas([]); });
+  useEffect(() => { cargar(); }, []);
+
+  const anular = async (v) => {
+    if (!window.confirm(`¿Anular esta promo de ${v.vendedor || v.sucursal}?\n${v.sabores.join(" + ")}\n\nSe borran los ${v.cantidad} pods y vuelve el stock.`)) return;
+    setAnulando(v.id);
+    try {
+      await axios.post(`/promos-vendedor/ventas/${v.id}/anular`);
+      toast.success("Promo anulada, el stock volvió");
+      cargar();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || "No se pudo anular");
+    } finally { setAnulando(null); }
+  };
+
+  if (!ventas) return <p className="text-white-50 small">Cargando...</p>;
+  if (!ventas.length) return <p className="text-white-50 small">Todavía no se vendieron promos.</p>;
+  return (
+    <div style={{ ...card, overflowX: "auto" }}>
+      <table className="table table-dark mb-0" style={{ fontSize: "0.84rem", minWidth: 760 }}>
+        <thead><tr><th>Fecha</th><th>Promo</th><th>Quién</th><th>Sabores</th><th>Cobró</th><th>Rinde</th><th>Vos</th><th></th></tr></thead>
+        <tbody>
+          {ventas.map((v) => (
+            <tr key={v.id} style={{ opacity: v.anulada ? 0.45 : 1 }}>
+              <td style={{ whiteSpace: "nowrap" }}>{new Date(v.fecha).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+              <td>{v.promo}</td>
+              <td>{v.vendedor || v.sucursal}<div className="text-white-50" style={{ fontSize: "0.72rem" }}>{v.vendedor ? v.sucursal : ""}</div></td>
+              <td style={{ fontSize: "0.78rem", color: "#94a3b8" }}>{v.sabores.join(" + ")}</td>
+              <td>{fmt(v.precio_total)}</td>
+              <td>{fmt(v.rinde)}</td>
+              <td style={{ color: v.rinde - v.costo < 0 ? "#ef4444" : "#22c55e" }}>{v.costo ? fmt(v.rinde - v.costo) : "—"}</td>
+              <td>
+                {v.anulada ? <span className="badge bg-secondary">Anulada</span> : (
+                  <button className="btn btn-sm btn-outline-danger" style={{ fontSize: "0.72rem" }}
+                    disabled={anulando === v.id} onClick={() => anular(v)}>
+                    {anulando === v.id ? "..." : "Anular"}
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Resumen() {
   const [periodo, setPeriodo] = useState("30");
   const [datos, setDatos] = useState(null);
@@ -33,8 +84,8 @@ function Resumen() {
 
   const tot = (datos || []).reduce((a, p) => ({
     promos: a.promos + p.promos, cobrado: a.cobrado + p.cobrado,
-    rinde: a.rinde + p.rinde, ganancia: a.ganancia + p.ganancia_total,
-  }), { promos: 0, cobrado: 0, rinde: 0, ganancia: 0 });
+    rinde: a.rinde + p.rinde, ganancia: a.ganancia + p.ganancia_total, margen: a.margen + p.margen,
+  }), { promos: 0, cobrado: 0, rinde: 0, ganancia: 0, margen: 0 });
   const max = Math.max(1, ...(datos || []).map((p) => p.promos));
 
   return (
@@ -53,9 +104,10 @@ function Resumen() {
           ["Promos vendidas", num(tot.promos), "#fff"],
           ["Cobrado al cliente", fmt(tot.cobrado), "#fff"],
           ["Te rindieron", fmt(tot.rinde), "#60a5fa"],
-          ["Ganancia vendedores", fmt(tot.ganancia), "#22c55e"],
+          ["Ganancia vendedores", fmt(tot.ganancia), "#fbbf24"],
+          ["Tu ganancia", fmt(tot.margen), tot.margen < 0 ? "#ef4444" : "#22c55e"],
         ].map(([t, v, c]) => (
-          <div key={t} className="col-6 col-md-3">
+          <div key={t} className="col-6 col-md">
             <div style={card}>
               <div className="small text-white-50">{t}</div>
               <div style={{ fontSize: "1.35rem", fontWeight: 700, color: c }}>{v}</div>
@@ -87,12 +139,27 @@ function Resumen() {
                       <div style={{ width: `${(p.promos / max) * 100}%`, background: "#7c3aed", height: 8, borderRadius: 4 }} />
                     </div>
                     <div className="small text-white-50 mt-1">
-                      {p.cantidad} pods a {fmt(p.precio_total)} · cobrado {fmt(p.cobrado)} · rindió {fmt(p.rinde)} · ganancia {fmt(p.ganancia_total)}
+                      {p.cantidad} pods a {fmt(p.precio_total)} · {p.pods} pods vendidos · cobrado {fmt(p.cobrado)} · rindió {fmt(p.rinde)} ·
+                      vendedores {fmt(p.ganancia_total)} · <span style={{ color: p.margen < 0 ? "#ef4444" : "#22c55e" }}>vos {fmt(p.margen)}</span>
                       {" · "}{p.sucursales_promo.length ? p.sucursales_promo.map((s) => s.nombre).join(", ") : "Solo vendedores"}
                     </div>
                   </div>
                   <span className="text-white-50">{open ? "▲" : "▼"}</span>
                 </div>
+
+                {open && p.comparacion && (
+                  <div className="small mt-2 p-2" style={{ background: "#0b1220", borderRadius: 8, color: "#cbd5e1" }}>
+                    {(() => {
+                      const c = p.comparacion;
+                      const dif = c.anterior ? Math.round(((c.pods - c.anterior) / c.anterior) * 100) : null;
+                      return <>
+                        En estos {c.dias} días se vendieron <b>{c.pods}</b> pods de estos modelos en esas sucursales
+                        ({c.pods - c.sin_promo} con promo, {c.sin_promo} sueltos). Los {c.dias} días anteriores: <b>{c.anterior}</b>
+                        {dif !== null && <b style={{ color: dif >= 0 ? "#22c55e" : "#ef4444" }}> ({dif >= 0 ? "+" : ""}{dif}%)</b>}.
+                      </>;
+                    })()}
+                  </div>
+                )}
 
                 {open && (
                   <div className="row g-3 mt-1 small">
@@ -106,7 +173,7 @@ function Resumen() {
                       <div className="text-white-50 mt-2 mb-1">Quién la vendió</div>
                       {p.por_quien.map((q) => (
                         <div key={q.quien} className="d-flex justify-content-between text-white">
-                          <span>{q.quien}</span><span>{num(q.promos)}</span>
+                          <span>{q.quien}</span><span>{num(q.promos)} ({q.pods} pods)</span>
                         </div>
                       ))}
                     </div>
@@ -142,14 +209,16 @@ export default function PromosPage() {
     <div className="container py-4" style={{ maxWidth: 1100 }}>
       <h2 className="fw-bold text-white mb-3">Promos</h2>
       <div className="d-flex gap-2 mb-3">
-        {[["resumen", "Resumen"], ["administrar", "Administrar promos"]].map(([k, l]) => (
+        {[["resumen", "Resumen"], ["ventas", "Ventas de promos"], ["administrar", "Administrar promos"]].map(([k, l]) => (
           <button key={k} className="btn btn-sm" onClick={() => setTab(k)}
             style={{ background: tab === k ? "#7c3aed" : "#1e293b", color: "#fff", border: "1px solid #334155" }}>
             {l}
           </button>
         ))}
       </div>
-      {tab === "resumen" ? <Resumen /> : <PromosVendedor />}
+      {tab === "resumen" && <Resumen />}
+      {tab === "ventas" && <Ventas />}
+      {tab === "administrar" && <PromosVendedor />}
     </div>
   );
 }

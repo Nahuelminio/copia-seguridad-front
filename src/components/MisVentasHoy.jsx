@@ -15,6 +15,17 @@ export default function MisVentasHoy() {
       .catch(() => setError(true));
   }, []);
 
+  // Los pods de una misma promo van juntos en un solo renglón
+  const filas = [];
+  for (const v of data?.ventas || []) {
+    if (v.promo_venta_id) {
+      const ya = filas.find((f) => f.promo && f.id === v.promo_venta_id);
+      if (ya) { ya.pods.push(v); continue; }
+      filas.push({ promo: true, id: v.promo_venta_id, fecha: v.fecha, nombre: v.promo_nombre,
+        cobra: v.promo_cobra, gana: v.promo_gana, pods: [v] });
+    } else filas.push({ promo: false, ...v });
+  }
+
   const card = { background: "#111827", border: "1px solid #1e293b", borderRadius: 12, padding: 16 };
 
   if (error) return <div style={card} className="mb-4 text-white-50 small">No se pudieron cargar tus ventas de hoy.</div>;
@@ -33,7 +44,24 @@ export default function MisVentasHoy() {
       {data.ventas.length === 0 ? (
         <div className="text-white-50 small">Todavía no cargaste ventas hoy.</div>
       ) : (
-        data.ventas.map((v) => (
+        filas.map((v) => v.promo ? (
+          <div key={"p" + v.id} className="py-1"
+            style={{ borderTop: "1px solid #1e293b", fontSize: "0.86rem", color: "#e2e8f0" }}>
+            <div className="d-flex justify-content-between">
+              <span>
+                <span style={{ color: "#64748b" }}>
+                  {new Date(v.fecha).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}
+                </span>{" "}
+                <span style={{ color: "#c4b5fd" }}>{v.nombre || "Promo"}</span> · {v.pods.length} pods
+              </span>
+              <span>{fmt(v.pods.reduce((a, x) => a + x.cantidad * x.precio_unitario, 0))}</span>
+            </div>
+            <div style={{ color: "#94a3b8", fontSize: "0.78rem" }}>
+              {v.pods.map((x) => `${x.producto_nombre.split(" - ")[0]} ${x.gusto}`).join(" + ")}
+              {v.cobra != null && <> · cobraste {fmt(v.cobra)}, ganaste <span style={{ color: "#4ade80" }}>{fmt(v.gana)}</span></>}
+            </div>
+          </div>
+        ) : (
           <div key={v.id} className="d-flex justify-content-between py-1"
             style={{ borderTop: "1px solid #1e293b", fontSize: "0.86rem", color: "#e2e8f0" }}>
             <span>

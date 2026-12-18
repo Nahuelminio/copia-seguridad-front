@@ -56,6 +56,7 @@ export default function MisPromos({ onVendida }) {
               <div className="fw-bold">{p.nombre}</div>
               <div style={{ fontSize: "0.8rem", color: "#c4b5fd" }}>
                 Cobrás {fmt(p.precio_total)} · ganás <span style={{ color: "#4ade80" }}>{fmt(p.ganancia)}</span>
+                {p.restantes != null && <span style={{ color: "#fbbf24" }}> · quedan {p.restantes}</span>}
               </div>
             </button>
           ))}

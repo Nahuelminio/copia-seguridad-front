@@ -3,7 +3,7 @@ import axios from "../utils/axiosInstance";
 import { toast } from "react-toastify";
 
 const fmt = (n) => "$" + Math.round(Number(n || 0)).toLocaleString("es-AR");
-const VACIA = { nombre: "", cantidad: "2", precio_total: "", ganancia: "", vence: "", modelos: [], sucursales: [] };
+const VACIA = { nombre: "", cantidad: "2", precio_total: "", ganancia: "", vence: "", modelos: [], sucursales: [], cupo_total: "", cupo_dia: "" };
 
 // Promos que el admin prende y apaga. El vendedor cobra el precio de la promo
 // y rinde ese precio menos su ganancia.
@@ -11,6 +11,7 @@ export default function PromosVendedor() {
   const [promos, setPromos] = useState(null);
   const [modelos, setModelos] = useState([]);
   const [sucursales, setSucursales] = useState([]);
+  const [costos, setCostos] = useState({});
   const [form, setForm] = useState(VACIA);
   const [editId, setEditId] = useState(null);
   const [abierto, setAbierto] = useState(false);
@@ -25,6 +26,7 @@ export default function PromosVendedor() {
     // Los modelos de Central, con su costo de vendedor para comparar
     axios.get("/vendedores/precios").then((r) => setModelos(r.data)).catch(() => {});
     axios.get("/sucursales").then((r) => setSucursales(r.data || [])).catch(() => {});
+    axios.get("/promos-vendedor/costos").then((r) => setCostos(r.data || {})).catch(() => {});
   }, []);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -39,6 +41,7 @@ export default function PromosVendedor() {
       nombre: p.nombre, cantidad: String(p.cantidad), precio_total: String(Math.round(p.precio_total)),
       ganancia: String(Math.round(p.ganancia)), vence: p.vence ? String(p.vence).slice(0, 10) : "",
       modelos: p.modelos.map((m) => m.id), sucursales: (p.sucursales || []).map((x) => x.id),
+      cupo_total: p.cupo_total ?? "", cupo_dia: p.cupo_dia ?? "",
     });
     setEditId(p.id); setAbierto(true);
   };
@@ -47,7 +50,9 @@ export default function PromosVendedor() {
     e.preventDefault();
     setGuardando(true);
     const body = { ...form, cantidad: Number(form.cantidad), precio_total: Number(form.precio_total),
-      ganancia: Number(form.ganancia || 0), vence: form.vence || null };
+      ganancia: Number(form.ganancia || 0), vence: form.vence || null,
+      cupo_total: form.cupo_total === "" ? null : Number(form.cupo_total),
+      cupo_dia: form.cupo_dia === "" ? null : Number(form.cupo_dia) };
     try {
       if (editId) await axios.put(`/promos-vendedor/${editId}`, body);
       else await axios.post("/promos-vendedor", body);
@@ -70,6 +75,9 @@ export default function PromosVendedor() {
   const rinde = Number(form.precio_total || 0) - Number(form.ganancia || 0);
   const elegidos = modelos.filter((m) => form.modelos.includes(m.producto_id));
   const costoMax = Math.max(0, ...elegidos.map((m) => Number(m.costo || 0)));
+  // Tu costo: el modelo más caro de los elegidos, por la cantidad de pods
+  const costoReal = Math.max(0, ...form.modelos.map((id) => Number(costos[id] || 0)));
+  const margen = rinde - costoReal * cant;
 
   const card = { background: "#111827", border: "1px solid #1e293b", borderRadius: 12, padding: 16 };
   const inp = { background: "#0f1623", border: "1px solid #334155", color: "#fff", borderRadius: 8 };
@@ -107,6 +115,16 @@ export default function PromosVendedor() {
               <label className="small text-white-50">Gana el vendedor</label>
               <input type="number" min="0" className="form-control form-control-sm" style={inp}
                 value={form.ganancia} onChange={(e) => set("ganancia", e.target.value)} />
+            </div>
+            <div className="col-6 col-md-2">
+              <label className="small text-white-50">Cupo total</label>
+              <input type="number" min="1" className="form-control form-control-sm" style={inp} placeholder="sin límite"
+                value={form.cupo_total} onChange={(e) => set("cupo_total", e.target.value)} />
+            </div>
+            <div className="col-6 col-md-2">
+              <label className="small text-white-50">Cupo por día</label>
+              <input type="number" min="1" className="form-control form-control-sm" style={inp} placeholder="sin límite"
+                value={form.cupo_dia} onChange={(e) => set("cupo_dia", e.target.value)} />
             </div>
             <div className="col-12 col-md-4">
               <label className="small text-white-50">Vence (opcional)</label>
@@ -153,6 +171,15 @@ export default function PromosVendedor() {
               {costoMax > 0 && rinde / cant < costoMax && (
                 <span style={{ color: "#f59e0b" }}> · ojo: menos que su precio de vendedor ({fmt(costoMax)})</span>
               )}
+              {costoReal > 0 && (
+                <div className="mt-1">
+                  Te cuesta ~{fmt(costoReal * cant)} ·{" "}
+                  <b style={{ color: margen <= 0 ? "#ef4444" : margen < rinde * 0.1 ? "#f59e0b" : "#22c55e" }}>
+                    {margen <= 0 ? `perdés ${fmt(-margen)}` : `ganás ${fmt(margen)}`}
+                  </b> por promo
+                  {margen > 0 && margen < rinde * 0.1 && <span style={{ color: "#f59e0b" }}> · margen muy chico</span>}
+                </div>
+              )}
             </div>
           )}
 
@@ -183,7 +210,7 @@ export default function PromosVendedor() {
                     <td>{fmt(p.precio_total)}</td>
                     <td style={{ color: "#22c55e" }}>{fmt(p.ganancia)}</td>
                     <td>{fmt(p.rinde)}</td>
-                    <td>{Math.floor(p.pods_vendidos / p.cantidad)}</td>
+                    <td>{p.vendidas}{p.restantes != null && <div className="text-white-50" style={{ fontSize: "0.72rem" }}>quedan {p.restantes}</div>}</td>
                     <td>
                       <button className="btn btn-sm" onClick={() => activar(p)}
                         style={{ background: p.activa ? "#166534" : "#334155", color: "#fff", fontSize: "0.75rem" }}>
